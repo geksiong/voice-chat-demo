@@ -105,6 +105,16 @@ export const DEFAULT_PROFILES: DialectProfile[] = [
     instruct: '',
     language: '',
   },
+  {
+    // Ono_Anna is Qwen3-TTS's native Japanese speaker. Without the language hint her takes came out ~50% longer.
+    id: 'japanese',
+    label: '日本語',
+    asrAliases: 'Japanese, ja, jpn, ja-JP',
+    llmInstruction: '自然な話し言葉の日本語で返答してください。',
+    voice: 'Ono_Anna',
+    instruct: '',
+    language: 'Japanese',
+  },
 ];
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[\s_-]+/g, ' ');

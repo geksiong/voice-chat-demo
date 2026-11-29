@@ -38,6 +38,9 @@ describe('findProfile', () => {
     expect(findProfile(DEFAULT_PROFILES, 'Hokkien')?.id).toBe('minnan');
     expect(findProfile(DEFAULT_PROFILES, 'Min_Nan')?.id).toBe('minnan');
     expect(findProfile(DEFAULT_PROFILES, '闽南语')?.id).toBe('minnan');
+    expect(findProfile(DEFAULT_PROFILES, 'Japanese')?.id).toBe('japanese');
+    expect(findProfile(DEFAULT_PROFILES, 'ja')?.id).toBe('japanese');
+    expect(findProfile(DEFAULT_PROFILES, '日本語')?.id).toBe('japanese');
     expect(findProfile(DEFAULT_PROFILES, 'Klingon')).toBeUndefined();
   });
 });

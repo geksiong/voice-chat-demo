@@ -6,7 +6,7 @@ OpenAI-compatible ASR, LLM and TTS endpoints, e.g. **llama.cpp** for the LLM and
 
 - **Push-to-talk:** hold the mic button or <kbd>Space</kbd>, release, review/edit the transcript, then send.
 - **Automatic mode:** Silero VAD runs locally in the browser (WASM) and decides when you start and stop talking. Fully hands-free.
-- **Automatic dialect matching:** the AI replies in the dialect you speak (普通话, 粤语, 四川话, 北京话, English, or
+- **Automatic dialect matching:** the AI replies in the dialect you speak (普通话, 粤语, 四川话, 北京话, 闽南语, English, 日本語, or
   dialects you add), with a matching Qwen3-TTS voice. You can also fix a single reply dialect from the top bar.
 - **Barge-in:** in automatic mode, talking over the AI stops it. The LLM is told which part of its reply you actually heard.
 - **Pause-tolerant turn-taking:** if you pause mid-sentence and resume before the AI has said anything, its reply is discarded and your two fragments are merged into one turn.
