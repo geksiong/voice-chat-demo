@@ -72,7 +72,7 @@ export function SettingsPanel({ ctl, settings, deployDefaults, onSave, onClose }
             {(
               [
                 ['conv', 'Conversation'],
-                ['dialect', 'Dialects'],
+                ['dialect', 'Languages'],
                 ['llm', 'LLM'],
                 ['asr', 'ASR'],
                 ['tts', 'TTS'],
@@ -398,13 +398,13 @@ function DialectTab({ s, setS }: { s: Settings; setS: React.Dispatch<React.SetSt
   return (
     <>
       <p className="hint">
-        Each dialect links ASR detection → LLM reply style → TTS voice. In <b>Auto</b> mode the LLM replies in the dialect you speak and
+        Each language or dialect links ASR detection → LLM reply style → TTS voice. In <b>Auto</b> mode the LLM replies in the one you speak and
         starts its reply with a tag like <code>[粤语]</code>, which picks the voice below (the tag is not shown or spoken). The ASR&apos;s
         detected language (e.g. Qwen3-ASR&apos;s &quot;Cantonese&quot;) is passed to the LLM as a hint.
       </p>
-      <Field label="Reply dialect">
+      <Field label="Reply language">
         <select value={s.dialect.mode} onChange={(e) => setS((prev) => ({ ...prev, dialect: { ...prev.dialect, mode: e.target.value } }))}>
-          <option value={AUTO}>Auto — match the user&apos;s dialect</option>
+          <option value={AUTO}>Auto — match the user&apos;s language</option>
           {profiles.map((p) => (
             <option key={p.id} value={p.id}>
               Always {p.label}
@@ -422,7 +422,7 @@ function DialectTab({ s, setS }: { s: Settings; setS: React.Dispatch<React.SetSt
               ✕
             </button>
           </div>
-          <Field label="ASR names" hint="Comma-separated language names/codes the ASR may report for this dialect.">
+          <Field label="ASR names" hint="Comma-separated language names/codes the ASR may report for this language.">
             <input value={p.asrAliases} onChange={(e) => upd(i, { asrAliases: e.target.value })} />
           </Field>
           <Field label="LLM instruction">
@@ -440,7 +440,7 @@ function DialectTab({ s, setS }: { s: Settings; setS: React.Dispatch<React.SetSt
             </Field>
           </div>
           <div className="grid2">
-            <Field label="TTS model" hint="Use a different model id for this dialect, e.g. a voice-clone Base model.">
+            <Field label="TTS model" hint="Use a different model id for this language, e.g. a voice-clone Base model.">
               <input value={p.model ?? ''} onChange={(e) => upd(i, { model: e.target.value })} placeholder="(global)" />
             </Field>
             <Field label="TTS extra JSON" hint='e.g. {"voice_ref":"voices/minnan.wav","reference_text":"…"}'>
@@ -464,13 +464,13 @@ function DialectTab({ s, setS }: { s: Settings; setS: React.Dispatch<React.SetSt
       <div className="test-row">
         <button
           onClick={() =>
-            setProfiles([...profiles, { id: `custom${Date.now().toString(36)}`, label: '新方言', asrAliases: '', llmInstruction: '', voice: '', instruct: '', language: '' }])
+            setProfiles([...profiles, { id: `custom${Date.now().toString(36)}`, label: '新语言', asrAliases: '', llmInstruction: '', voice: '', instruct: '', language: '' }])
           }
         >
-          + Add dialect
+          + Add language
         </button>
         <button className="ghost" onClick={() => setProfiles(structuredClone(DEFAULT_PROFILES))}>
-          Restore default dialects
+          Restore default languages
         </button>
       </div>
     </>

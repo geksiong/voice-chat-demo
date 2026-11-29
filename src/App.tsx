@@ -52,13 +52,13 @@ function Main({ ctl, deployDefaults }: { ctl: Controller; deployDefaults: Settin
             Automatic
           </button>
         </div>
-        <label className="toggle" title="Language/dialect the AI replies in. Auto = match the dialect you speak.">
+        <label className="toggle" title="Language the AI replies in. Auto = match the language or dialect you speak.">
           <select
             className="dialect-select"
             value={settings.dialect.mode}
             onChange={(e) => apply({ ...settings, dialect: { ...settings.dialect, mode: e.target.value } })}
           >
-            <option value={AUTO}>Auto · match my dialect</option>
+            <option value={AUTO}>Auto · match my language</option>
             {settings.dialect.profiles.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}

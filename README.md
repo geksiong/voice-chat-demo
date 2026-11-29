@@ -6,8 +6,9 @@ OpenAI-compatible ASR, LLM and TTS endpoints, e.g. **llama.cpp** for the LLM and
 
 - **Push-to-talk:** hold the mic button or <kbd>Space</kbd>, release, review/edit the transcript, then send.
 - **Automatic mode:** Silero VAD runs locally in the browser (WASM) and decides when you start and stop talking. Fully hands-free.
-- **Automatic dialect matching:** the AI replies in the dialect you speak (普通话, 粤语, 四川话, 北京话, 闽南语, English, 日本語, or
-  dialects you add), with a matching Qwen3-TTS voice. You can also fix a single reply dialect from the top bar.
+- **Automatic language matching:** the AI replies in the language or Chinese dialect you speak (普通话, 粤语, 四川话,
+  北京话, 闽南语, English, 日本語, or ones you add), with a matching voice. You can also fix a single reply language from
+  the top bar.
 - **Barge-in:** in automatic mode, talking over the AI stops it. The LLM is told which part of its reply you actually heard.
 - **Pause-tolerant turn-taking:** if you pause mid-sentence and resume before the AI has said anything, its reply is discarded and your two fragments are merged into one turn.
 - **Low-latency speech:** the LLM stream is split into sentences, and each sentence goes to TTS as soon as it is complete. While one sentence plays, the next is being synthesized.
@@ -262,28 +263,28 @@ configured with `"mode": "streaming"`, so it's simplest to add streaming entries
 - audio.cpp says Qwen3-ASR's streaming mode emits *buffered* deltas, so partial text may arrive in bursts rather
   than word by word.
 
-## Dialects
+## Languages
 
-**Settings → Dialects** holds one profile per dialect. A profile links the three stages of a turn:
+**Settings → Languages** holds one profile per language or Chinese dialect. A profile links the three stages of a turn:
 
 | Field | Used for |
 | --- | --- |
-| **ASR names** | Language names/codes the ASR may report for this dialect, e.g. `Cantonese, yue` |
-| **LLM instruction** | How the LLM should write in this dialect, e.g. use Cantonese characters such as 嘅/咗/唔/係 |
-| **TTS voice / instruct / language** | Overrides for the global TTS settings when speaking this dialect. Defaults: 四川话 → `Eric` + `用四川话说`, 北京话 → `Dylan` + `用北京话说`, 粤语 → `Vivian` + `用粤语说`, English → `Ryan` |
+| **ASR names** | Language names/codes the ASR may report for this language, e.g. `Cantonese, yue` |
+| **LLM instruction** | How the LLM should write in this language, e.g. use Cantonese characters such as 嘅/咗/唔/係 |
+| **TTS voice / instruct / language** | Overrides for the global TTS settings when speaking this language. Defaults: 四川话 → `Eric` + `用四川话说`, 北京话 → `Dylan` + `用北京话说`, 粤语 → `Vivian` + `用粤语说`, 闽南语 → VoxCPM2 (see above), English → `Ryan`, 日本語 → `Ono_Anna` + language `Japanese` |
 
-**Auto mode** (the default, *Auto · match my dialect* in the top bar):
+**Auto mode** (the default, *Auto · match my language* in the top bar):
 
 1. **ASR:** the detected language is read from the response. For Qwen3-ASR it comes from the raw
    `language Cantonese<asr_text>…` prefix, or from a JSON `language` field. It appears as a tag under your message.
 2. **LLM:** the system prompt gains a *dialect rules* section that lists the available tags. Each user message is
-   prefixed with `(ASR: Cantonese)` when a language was detected. The model is asked to reply in the user's dialect
+   prefixed with `(ASR: Cantonese)` when a language was detected. The model is asked to reply in the user's language
    and to start the reply with a tag, e.g. `[粤语]`.
 3. **TTS:** the app strips the tag from the text and uses that profile's voice and instruct for the reply. If the
    model omits the tag, the app falls back to the profile matching the ASR language, then to the previous reply's
-   dialect.
+   language.
 
-Choosing a specific dialect in the top bar replaces the tag protocol with a fixed instruction and voice.
+Choosing a specific language in the top bar replaces the tag protocol with a fixed instruction and voice.
 
 **Limitations:**
 
@@ -295,11 +296,8 @@ Choosing a specific dialect in the top bar replaces the tag protocol with a fixe
   be told apart if the ASR reports the dialect. Check what Qwen3-ASR reports for them on your setup with
   **Test ASR**, the **Log** panel, or the tag under your message, and add those names to the profile's **ASR names**.
 - **Southern Min (闽南语):** Qwen3-ASR lists Minnan among its supported dialects, so recognition should work.
-  Check which language name it reports (e.g. `Minnan`) and make sure it's in the profile's **ASR names**. For TTS,
-  the open-weights CustomVoice speakers have no documented Minnan voice; Minnan voices exist in Alibaba's
-  *hosted* qwen3-tts-flash API. The default profile uses `Vivian` + `用闽南语说` as a best effort. A TTS model that
-  can't speak Minnan will read Hokkien Han characters (毋, 佇, 恁) with Mandarin pronunciation. If that happens,
-  point this profile at a Minnan-capable TTS, or change the LLM instruction.
+  Check which language name it reports (e.g. `Minnan`) and make sure it's in the profile's **ASR names**. Qwen3-TTS
+  can't speak it, so the default profile uses VoxCPM2 (see the Hokkien note above).
 - **Cantonese TTS:** the Qwen3-TTS CustomVoice speakers are documented for Mandarin, English and other languages,
   plus the Beijing (Dylan) and Sichuan (Eric) dialects. Whether `用粤语说` produces convincing Cantonese depends on the
   model, so try it with Settings → TTS → Test TTS.

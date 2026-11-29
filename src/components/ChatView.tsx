@@ -57,7 +57,7 @@ function Message({ m, ctl, playing, dialectLabel }: { m: ChatMessage; ctl: Contr
           </span>
         )}
         {!isUser && dialectLabel && (
-          <span className="tag dialect" title="Dialect of the reply (selects the TTS voice)">
+          <span className="tag dialect" title="Language of the reply (selects the TTS voice)">
             {dialectLabel}
           </span>
         )}
