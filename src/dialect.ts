@@ -27,6 +27,12 @@ export interface DialectProfile {
   model?: string;
   /** Optional JSON merged into the TTS request for this dialect (e.g. voice_ref for cloning). */
   extraBody?: string;
+  /** Optional text prefix for this dialect's TTS requests (e.g. VoxCPM2's "(闽南话)"). */
+  textPrefix?: string;
+  /** Optional raw-PCM sample rate of this dialect's TTS model, for streams that don't say (VoxCPM2: 48000). */
+  pcmSampleRate?: number;
+  /** Optional start-up buffer (ms) for this dialect's TTS, for models that stream at about real time. */
+  prebufferMs?: number;
 }
 
 export const AUTO = 'auto';
@@ -67,13 +73,19 @@ export const DEFAULT_PROFILES: DialectProfile[] = [
     label: '闽南语',
     asrAliases: 'Minnan, Min Nan, Southern Min, Hokkien, Taiwanese, Taiwanese Hokkien, nan, zh-min-nan',
     llmInstruction: '用闽南语（台语）口语回复，用常见的闽南语汉字书写（例如：食饱未、毋知、佇遮、恁、伊、啥物、按怎、真好势）。',
-    // Qwen3-TTS has no Hokkien (it reads the text in Mandarin), so Hokkien goes to Fun-CosyVoice3 on the same
-    // audio.cpp server. "vivian-minnan" is a voice preset in backend/audiocpp-server.json: a Vivian reference clip
-    // plus template_name=instruct. "请用闽南话说这句话。" tested best; "台語" wordings came out more Mandarin.
-    model: 'cosyvoice3',
+    // Qwen3-TTS has no Hokkien (it reads the text in Mandarin), so Hokkien goes to VoxCPM2 on the same audio.cpp
+    // server. "vivian-minnan" is a voice preset in backend/audiocpp-server.json: a clone of the Vivian reference clip
+    // (more consistent across sentences than VoxCPM2's own voice) with retry_badcase off, which streaming requires.
+    // VoxCPM2 takes its dialect as a "(闽南话)" text prefix, streams 48 kHz PCM without saying so, and runs at about
+    // real time on the iGPU, so it needs a 0.5 s start-up buffer to avoid a stall early in each reply.
+    // (Fun-CosyVoice3 also speaks Hokkien but cannot stream: first sound 5-7 s later and gaps between sentences.)
+    model: 'voxcpm2',
     voice: 'vivian-minnan',
-    instruct: '请用闽南话说这句话。',
+    instruct: '',
     language: '',
+    textPrefix: '(闽南话)',
+    pcmSampleRate: 48000,
+    prebufferMs: 500,
   },
   {
     id: 'beijing',

@@ -12,13 +12,6 @@
       "path": "/data/huggingface/audiocpp-models/Qwen3-ASR-1.7B-GGUF/qwen3-asr-1.7b-q8_0.gguf"
     },
     {
-      "id": "qwen3-asr-stream",
-      "family": "qwen3_asr",
-      "task": "asr",
-      "mode": "streaming",
-      "path": "/data/huggingface/audiocpp-models/Qwen3-ASR-1.7B-GGUF/qwen3-asr-1.7b-q8_0.gguf"
-    },
-    {
       "id": "qwen3-tts",
       "family": "qwen3_tts",
       "task": "tts",
@@ -40,28 +33,17 @@
       "path": "/data/huggingface/audiocpp-models/Fun-ASR-Nano-2512-GGUF/fun-asr-nano-2512-q8_0.gguf"
     },
     {
-      "id": "cosyvoice3",
-      "family": "cosyvoice3",
+      "id": "voxcpm2",
+      "family": "voxcpm2",
       "task": "tts",
-      "mode": "offline",
-      "path": "/data/huggingface/audiocpp-models/CosyVoice3-GGUF/cosyvoice3-q8_0.gguf",
+      "mode": "streaming",
+      "path": "/data/huggingface/audiocpp-models/VoxCPM2-GGUF/voxcpm2-q8_0.gguf",
       "voice_presets": {
         "vivian-minnan": {
           "voice_ref": "/home/gs/projects/voice-chat-demo/backend/voices/vivian-ref.wav",
           "reference_text": "今天天气很好，我们一起去公园散散步，顺便喝杯咖啡吧。",
           "options": {
-            "template_name": "instruct",
-            "instruct": "请用闽南话说这句话。",
-            "num_inference_steps": 20
-          }
-        },
-        "vivian-minnan-short": {
-          "voice_ref": "/home/gs/projects/voice-chat-demo/backend/voices/vivian-ref-short.wav",
-          "reference_text": "今天天气真好，我们出去走走吧。",
-          "options": {
-            "template_name": "instruct",
-            "instruct": "请用闽南话说这句话。",
-            "num_inference_steps": 20
+            "retry_badcase": false
           }
         }
       },

@@ -1,7 +1,7 @@
 import type { MicVAD } from '@ricky0123/vad-web';
 import { listModels, streamChat, type ChatTurn } from './api/llm';
 import { transcribe, type AsrResult } from './api/asr';
-import { resetTtsStreaming, synthesize, synthesizeStream, ttsStreamingStatus } from './api/tts';
+import { prefetchTtsModes, resetTtsStreaming, synthesize, synthesizeStream, ttsStreamingStatus, ttsWillStream } from './api/tts';
 import { LiveTranscriber } from './api/asrLive';
 import { MicCapture } from './audio/mic';
 import { SpeechPipeline, type SpeechItem } from './audio/speech';
@@ -9,6 +9,9 @@ import { SentenceSegmenter, ThinkFilter, splitSentences, toSpeakable } from './l
 import { resample } from './lib/wav';
 import { deepMerge, parseJsonObject, saveSettings, type Settings } from './settings';
 import { AUTO, DialectTagParser, asrHint, dialectSystemPrompt, findProfile } from './dialect';
+
+/** First-segment comma split (characters) for streaming TTS; SentenceSegmenter's default is 24. */
+const EARLY_FIRST_SOFT_LIMIT = 4;
 
 export interface TurnMetrics {
   /** Audio duration of the user's utterance (s). */
@@ -102,6 +105,7 @@ export class Controller {
   private ttsFallbackNoticed = new Set<string>();
 
   constructor(public settings: Settings) {
+    prefetchTtsModes(settings.tts);
     this.mic = new MicCapture((rms) => this.setLevel(rms));
     this.speech = new SpeechPipeline(
       () => this.ctx(),
@@ -119,7 +123,7 @@ export class Controller {
         onSegmentStart: (item) => this.onSegmentStart(item),
         onError: (e) => this.fail(e),
       },
-      () => this.settings.tts.prebufferMs,
+      (item) => this.ttsConfigFor(item.dialectId).prebufferMs,
     );
   }
 
@@ -179,6 +183,7 @@ export class Controller {
     if (JSON.stringify([prev.tts, prev.dialect]) !== JSON.stringify([next.tts, next.dialect])) {
       resetTtsStreaming(); // retry streaming after config changes
       this.ttsFallbackNoticed.clear();
+      prefetchTtsModes(next.tts);
     }
     if (JSON.stringify(prev.asr) !== JSON.stringify(next.asr)) this.liveFallbackNoticed = false;
     const modeChanged = prev.conversation.inputMode !== next.conversation.inputMode;
@@ -474,6 +479,9 @@ export class Controller {
       voice: p.voice || tts.voice,
       instruct: p.instruct || tts.instruct,
       language: p.language || tts.language,
+      textPrefix: p.textPrefix || tts.textPrefix,
+      pcmSampleRate: p.pcmSampleRate || tts.pcmSampleRate,
+      prebufferMs: p.prebufferMs || tts.prebufferMs,
       extraBody: mergeJsonText(tts.extraBody, p.extraBody),
     };
   }
@@ -522,11 +530,16 @@ export class Controller {
     this.turnStart = performance.now();
     const think = new ThinkFilter();
     const tagParser = auto ? new DialectTagParser() : null;
-    const seg = new SentenceSegmenter();
+    // Created on the first visible text, when the dialect (and so the TTS model) is settled. For a streaming model
+    // the first segment may end at the first comma, since its audio starts ~0.2 s after the request. An offline model
+    // (e.g. CosyVoice3) pays ~1.4 s per request, so an extra early segment would add a gap; keep the default there.
+    let seg: SentenceSegmenter | undefined;
+    const segmenter = () =>
+      (seg ??= new SentenceSegmenter(ttsWillStream(this.ttsConfigFor(dialectId)) ? { firstSoftLimit: EARLY_FIRST_SOFT_LIMIT } : {}));
     const emitVisible = (visible: string) => {
       if (!visible) return;
       this.updateMsg(asst.id, (m) => ({ content: m.content + visible }));
-      if (autoTts) for (const s of seg.push(visible)) this.speak(s, asst.id, dialectId);
+      if (autoTts) for (const s of segmenter().push(visible)) this.speak(s, asst.id, dialectId);
     };
     // In auto-dialect mode, the reply starts with a [tag] that picks the voice.
     const emit = (text: string) => {
@@ -555,7 +568,7 @@ export class Controller {
       if (abort.signal.aborted) throw new DOMException('Aborted', 'AbortError');
       emit(think.flush());
       if (tagParser) emitVisible(tagParser.flush());
-      if (autoTts) for (const s of seg.flush()) this.speak(s, asst.id, dialectId);
+      if (autoTts) for (const s of seg?.flush() ?? []) this.speak(s, asst.id, dialectId);
       metrics.llmTotalMs = Math.round(performance.now() - this.turnStart);
       this.updateMsg(asst.id, (m) => ({ pending: false, metrics: { ...m.metrics, ...metrics }, content: m.content.trim() }));
     } catch (e) {

@@ -139,18 +139,20 @@ with the end of the log if audio.cpp exits during startup.
   Radeon 890M: first audio ≈ 0.05–0.1 s, RTF ≈ 0.70 (default settings: RTF ≈ 1.0, too slow for gap-free playback).
   The PR's `optimized` preset is named `cuda_perf` in v0.9.6; on Vulkan it was no faster.
 - The **Voice** field selects the CustomVoice speaker directly; no `options.voice_id` needed.
-- **Hokkien (闽南语) goes to Fun-CosyVoice3.** Open-weights Qwen3-TTS has no Hokkien: its only dialect speakers
-  are Dylan (Beijing) and Eric (Sichuan), and "用闽南语说" just gets read in Mandarin. (Voices like "Roy" belong to
-  Alibaba's cloud Qwen3-TTS-Flash API, not the open model.) The 闽南语 profile therefore uses model `cosyvoice3`
-  with voice `vivian-minnan`: a voice preset in `backend/audiocpp-server.json` that clones
-  `backend/voices/vivian-ref.wav` (Qwen3-TTS Vivian speaking Mandarin) and sets `template_name: instruct`. CosyVoice3
-  needs a reference clip on every request and fails if the request names any other voice. The instruction
-  "请用闽南话说这句话。" worked best; "台語" wordings came out more Mandarin. The result is a mix of Hokkien and
-  Mandarin-like speech, and a real Hokkien reference recording would likely help. It is offline-only. The preset sets
-  `num_inference_steps: 20` (default 10): at 10 steps takes were noisy or robotic, at 15 still somewhat noisy, at 20
-  clean, at RTF ≈ 0.9 on the Radeon 890M. Occasional robotic takes still happen and vary by seed, not by step count.
-  The app reads each model's `mode` from `GET /v1/models` and sends offline models whole-sentence requests, so Qwen3-TTS
-  keeps streaming for the other dialects.
+- **Hokkien (闽南语) goes to VoxCPM2.** Open-weights Qwen3-TTS has no Hokkien: its only dialect speakers are Dylan
+  (Beijing) and Eric (Sichuan), and "用闽南语说" just gets read in Mandarin. (Voices like "Roy" belong to Alibaba's
+  cloud Qwen3-TTS-Flash API, not the open model.) The 闽南语 profile uses model `voxcpm2` with voice `vivian-minnan`,
+  a voice preset in `backend/audiocpp-server.json` that clones `backend/voices/vivian-ref.wav` (Qwen3-TTS Vivian) and
+  turns off `retry_badcase`, which streaming requires. VoxCPM2 takes the dialect as a `(闽南话)` text prefix
+  (`instructions` is ignored) and streams 48 kHz PCM without saying so, so the profile sets **TTS text prefix**,
+  **PCM sample rate** 48000 and a 500 ms **start-up buffer**: it generates at about real time (RTF ≈ 0.96 alone,
+  1.5–2 while the LLM is still writing), and at 150 ms each reply stalled ~0.4 s early on. Measured on whole replies:
+  first sound ~2–3.4 s after the LLM request and no gaps between sentences. A very long reply that keeps the LLM busy
+  slows VoxCPM2 to RTF ~3 and will stall.
+- Fun-CosyVoice3 also speaks Hokkien (instruct template, "请用闽南话说这句话。", 20 flow steps) and was the first
+  choice, but it cannot stream in audio.cpp and costs ~2 s per request on top of ~0.6 s per second of audio. First
+  sound came 5–7.5 s after the request, with gaps of up to 5 s between sentences. Its config is in git history.
+
 - `fun-asr-nano` (Fun-ASR-Nano-2512) is loaded as a second, offline ASR. It is the better judge of whether speech is
   Hokkien: it writes Hokkien words such as 汝, where Qwen3-ASR maps Mandarin-read speech straight back to the
   original characters.

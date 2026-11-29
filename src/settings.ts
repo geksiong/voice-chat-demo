@@ -74,6 +74,8 @@ export interface Settings {
     voice: string;
     language: string;
     instruct: string;
+    /** Prepended to the text of every TTS request, e.g. VoxCPM2's "(闽南话)" style tag. */
+    textPrefix: string;
     speed: number;
     format: TtsFormat;
     /** Sample rate used when the server returns raw PCM. */
@@ -151,6 +153,7 @@ export const DEFAULT_SETTINGS: Settings = {
     voice: 'Vivian',
     language: '',
     instruct: '',
+    textPrefix: '',
     speed: 1,
     format: 'wav',
     pcmSampleRate: 24000,

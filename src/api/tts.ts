@@ -7,7 +7,7 @@ import { HttpError, authHeaders, joinUrl, loggedFetch, requestLog, summarize } f
 export function buildSpeechBody(cfg: Settings['tts'], text: string): Record<string, unknown> {
   const body: Record<string, unknown> = {
     model: cfg.model,
-    input: text,
+    input: (cfg.textPrefix ?? '') + text,
     response_format: cfg.format,
   };
   if (cfg.voice) body.voice = cfg.voice;
@@ -115,17 +115,35 @@ const streamKey = (cfg: Settings['tts']) => `${cfg.baseUrl}|${cfg.model}`;
 const streamingRejected = new Map<string, string>();
 /** Per server: model id → "mode" from GET /models (audio.cpp reports "offline" / "streaming"). */
 const modelModes = new Map<string, Promise<Record<string, string>>>();
+/** The same, once loaded, for synchronous checks. */
+const resolvedModes = new Map<string, Record<string, string>>();
 
 export const ttsStreamingStatus = (cfg: Settings['tts']) => streamingRejected.get(streamKey(cfg)) ?? null;
 export const resetTtsStreaming = () => {
   streamingRejected.clear();
   modelModes.clear();
+  resolvedModes.clear();
 };
+
+/** Starts loading the server's model modes so ttsWillStream() can answer before the first reply. */
+export function prefetchTtsModes(cfg: Settings['tts']): void {
+  if (cfg.stream !== 'off') void isOfflineOnly(cfg);
+}
+
+/**
+ * Whether synthesizeStream() will stream for this config, as far as is known right now: false for stream "off",
+ * models that rejected streaming, and models the server reports as offline-only. Unknown counts as streaming.
+ */
+export function ttsWillStream(cfg: Settings['tts']): boolean {
+  if (cfg.stream === 'off' || streamingRejected.has(streamKey(cfg))) return false;
+  return resolvedModes.get(cfg.baseUrl)?.[cfg.model] !== 'offline';
+}
 
 /** True when the server says this model only runs offline, so streaming would just be rejected. */
 async function isOfflineOnly(cfg: Settings['tts'], signal?: AbortSignal): Promise<boolean> {
   let modes = modelModes.get(cfg.baseUrl);
   if (!modes) {
+    const baseUrl = cfg.baseUrl;
     modes = (async () => {
       try {
         const { res } = await loggedFetch('tts', joinUrl(cfg.baseUrl, 'models'), { headers: authHeaders(cfg.apiKey), signal });
@@ -134,6 +152,7 @@ async function isOfflineOnly(cfg: Settings['tts'], signal?: AbortSignal): Promis
         for (const m of data as { id?: unknown; mode?: unknown }[]) {
           if (typeof m?.id === 'string' && typeof m.mode === 'string') out[m.id] = m.mode;
         }
+        if (modelModes.has(baseUrl)) resolvedModes.set(baseUrl, out); // skip if reset while loading
         return out;
       } catch {
         return {}; // no /models or no mode info: try streaming as before

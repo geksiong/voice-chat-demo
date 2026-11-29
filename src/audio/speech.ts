@@ -95,7 +95,8 @@ export class SpeechPipeline {
     private getCtx: () => AudioContext,
     private synth: Synth,
     private ev: SpeechEvents,
-    private prebufferMs: () => number = () => 150,
+    /** Start-up buffer for an item (dialects can use TTS models with different streaming behaviour). */
+    private prebufferMs: (item: SpeechItem) => number = () => 150,
   ) {}
 
   get busy() {
@@ -178,7 +179,7 @@ export class SpeechPipeline {
 
   private async play({ item, audio }: Queued, gen: number) {
     const ctx = this.getCtx();
-    const prebuffer = this.prebufferMs() / 1000;
+    const prebuffer = this.prebufferMs(item) / 1000;
     let started = false;
     let pending: Chunk[] = [];
     let pendingSec = 0;

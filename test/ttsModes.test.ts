@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetTtsStreaming, synthesizeStream, ttsStreamingStatus } from '../src/api/tts';
+import { prefetchTtsModes, resetTtsStreaming, synthesizeStream, ttsStreamingStatus, ttsWillStream } from '../src/api/tts';
+import { SentenceSegmenter } from '../src/lib/text';
 import { DEFAULT_SETTINGS } from '../src/settings';
 
 /** Minimal BaseAudioContext: synthesize() only needs createBuffer for raw PCM. */
@@ -61,5 +62,32 @@ describe('per-model TTS streaming', () => {
     const r = await synthesizeStream(tts('qwen3-tts'), 'a', ctx, () => {});
     expect(r.streamed).toBe(true);
     expect(speechCalls(calls)[0].body?.stream_format).toBe('audio');
+  });
+});
+
+describe('ttsWillStream (used to pick the first-segment split)', () => {
+  it('knows offline-only models once the modes are prefetched', async () => {
+    server({ data: [{ id: 'qwen3-tts', mode: 'streaming' }, { id: 'cosyvoice3', mode: 'offline' }] }, () => pcm());
+    expect(ttsWillStream(tts('cosyvoice3'))).toBe(true); // unknown yet: assume streaming
+    prefetchTtsModes(tts('qwen3-tts'));
+    await vi.waitFor(() => expect(ttsWillStream(tts('cosyvoice3'))).toBe(false));
+    expect(ttsWillStream(tts('qwen3-tts'))).toBe(true);
+    expect(ttsWillStream({ ...tts('qwen3-tts'), stream: 'off' })).toBe(false);
+  });
+  it('is false after a streaming rejection', async () => {
+    server({ data: [] }, (b) => (b.stream_format ? new Response('{"error":"streaming"}', { status: 500 }) : pcm()));
+    await synthesizeStream(tts('picky'), 'a', ctx, () => {});
+    expect(ttsWillStream(tts('picky'))).toBe(false);
+  });
+});
+
+describe('early first segment', () => {
+  const reply = '爬山的话，最重要的是穿一双防滑舒适的运动鞋，带够水和一些高能量的零食。另外，建议你出发前看看天气。';
+  const run = (seg: SentenceSegmenter) => [...seg.push(reply), ...seg.flush()];
+  it('splits the first clause at its comma for streaming TTS', () => {
+    expect(run(new SentenceSegmenter({ firstSoftLimit: 4 }))[0]).toBe('爬山的话，');
+  });
+  it('keeps the whole first sentence by default (offline TTS)', () => {
+    expect(run(new SentenceSegmenter())[0]).toBe('爬山的话，最重要的是穿一双防滑舒适的运动鞋，带够水和一些高能量的零食。');
   });
 });

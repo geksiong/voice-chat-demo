@@ -37,8 +37,16 @@ describe('dialect TTS overrides', async () => {
     const c = new Controller(s);
     const t = c.ttsConfigFor('minnan');
     expect(t.model).toBe('qwen3-tts-base');
-    expect(t.instruct).toBe('请用闽南话说这句话。');
-    expect(buildSpeechBody(t, 'x')).toMatchObject({ model: 'qwen3-tts-base', seed: '1', voice_ref: 'voices/minnan.wav', options: { instruct: '请用闽南话说这句话。' } });
+    expect(t.instruct).toBe(''); // no profile instruct: the global one (empty) applies
+    expect(t.voice).toBe('vivian-minnan');
+    expect(t.textPrefix).toBe('(闽南话)');
+    expect(t.pcmSampleRate).toBe(48000);
+    expect(t.prebufferMs).toBe(500);
+    expect(buildSpeechBody(t, '你食饱未？')).toMatchObject({ model: 'qwen3-tts-base', input: '(闽南话)你食饱未？', seed: '1', voice_ref: 'voices/minnan.wav' });
+    // other dialects keep the global values
+    const m = c.ttsConfigFor('mandarin');
+    expect([m.textPrefix, m.pcmSampleRate, m.prebufferMs]).toEqual(['', 24000, 150]);
+    expect(buildSpeechBody(m, '你好').input).toBe('你好');
     expect(c.ttsConfigFor(undefined)).toBe(s.tts);
   });
 });

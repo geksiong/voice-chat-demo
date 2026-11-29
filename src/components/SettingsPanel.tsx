@@ -447,6 +447,17 @@ function DialectTab({ s, setS }: { s: Settings; setS: React.Dispatch<React.SetSt
               <input className="mono" value={p.extraBody ?? ''} onChange={(e) => upd(i, { extraBody: e.target.value })} placeholder="{}" />
             </Field>
           </div>
+          <div className="grid3">
+            <Field label="TTS text prefix" hint='Prepended to each TTS request, e.g. "(闽南话)" for VoxCPM2.'>
+              <input value={p.textPrefix ?? ''} onChange={(e) => upd(i, { textPrefix: e.target.value })} placeholder="(global)" />
+            </Field>
+            <Field label="PCM sample rate" hint="For streamed raw PCM that doesn't state its rate (VoxCPM2: 48000).">
+              <input type="number" value={p.pcmSampleRate ?? ''} onChange={(e) => upd(i, { pcmSampleRate: e.target.value ? Number(e.target.value) : undefined })} placeholder="(global)" />
+            </Field>
+            <Field label="Start-up buffer (ms)" hint="Audio collected before playback starts; raise for models that stream at about real time.">
+              <input type="number" value={p.prebufferMs ?? ''} onChange={(e) => upd(i, { prebufferMs: e.target.value ? Number(e.target.value) : undefined })} placeholder="(global)" />
+            </Field>
+          </div>
         </div>
       ))}
       <datalist id="tts-voices">{QWEN_VOICES.map((v) => <option key={v} value={v} />)}</datalist>
