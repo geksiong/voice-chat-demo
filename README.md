@@ -106,6 +106,57 @@ sends that audio to your ASR, so one click checks both. Open **Log** to see exac
 > but I could not test against a real server. The `family`/`task` values for Qwen3-TTS and the speaker mapping are the
 > least certain parts. See the checklist below.
 
+#### Local setup on this machine (calamansi + Vulkan)
+
+**LLM:** `scripts/start-llm.sh` runs llama.cpp b12633 (Vulkan) with Qwen3.6-35B-A3B UD-Q4_K_XL on `:8080`
+(stop: `calamansi stop llama-voice`). Loading takes ~20 s; llama-server opens its port before the model is loaded and
+answers 503 until `/health` returns 200. MTP speculative decoding with 1 draft token is on by default
+(`LLM_MTP_DRAFT=N` changes the draft length, `0` turns MTP off). Benchmark on the Radeon 890M, temperature 0,
+25 prompts × 2 runs:
+
+| Draft tokens | Mandarin | English | Cantonese/Sichuanese |
+| --- | --- | --- | --- |
+| off | 22.2 tok/s | 22.2 tok/s | 22.3 tok/s |
+| **1 (default)** | **24.5 (+10%)** | **26.1 (+17%)** | **22.4 (+1%)** |
+| 2 | 23.2 (+4%) | 25.1 (+13%) | 19.9 (−11%) |
+| 3 (llama.cpp default) | 21.2 (−5%) | 22.0 (−1%) | 14.2 (−36%) |
+
+First token
+≈0.35–0.6 s once the system prompt is cached, ≈1.2 s on the first turn (prompt processing ≈360 tok/s).
+Thinking is off server-side (`--reasoning off`).
+
+**ASR/TTS:** `backend/audiocpp-server.json` serves `qwen3-asr`, `qwen3-asr-stream` and `qwen3-tts` (CustomVoice, streaming) on
+`:8081` with audio.cpp **v0.9.6**. Start it with `scripts/start-audio.sh` (override with `AUDIOCPP_VERSION=...`).
+Stop it with `calamansi stop audiocpp-voice`. The script waits until the server accepts connections, and fails
+with the end of the log if audio.cpp exits during startup.
+
+- audio.cpp picks the model format from the file extension and resolves symlinks, so the Hugging Face cache paths
+  (symlinks to extension-less blobs) fail with `unsupported tensor source format`. The config therefore points at
+  hardlinks in `/data/huggingface/audiocpp-models/`, which take no extra disk space.
+- Streaming Qwen3-TTS needs audio.cpp ≥ v0.9.x; v0.7.0 is offline-only and rejects SSE with HTTP 500. A
+  `"mode": "streaming"` entry also serves normal whole-file requests, so one TTS entry is enough.
+- TTS session options `qwen3_tts.perf_mode=flash_attention` + `qwen3_tts.stream_decoder=stateful` measured on the
+  Radeon 890M: first audio ≈ 0.05–0.1 s, RTF ≈ 0.70 (default settings: RTF ≈ 1.0, too slow for gap-free playback).
+  The PR's `optimized` preset is named `cuda_perf` in v0.9.6; on Vulkan it was no faster.
+- The **Voice** field selects the CustomVoice speaker directly; no `options.voice_id` needed.
+- **Hokkien (闽南语) goes to Fun-CosyVoice3.** Open-weights Qwen3-TTS has no Hokkien: its only dialect speakers
+  are Dylan (Beijing) and Eric (Sichuan), and "用闽南语说" just gets read in Mandarin. (Voices like "Roy" belong to
+  Alibaba's cloud Qwen3-TTS-Flash API, not the open model.) The 闽南语 profile therefore uses model `cosyvoice3`
+  with voice `vivian-minnan`: a voice preset in `backend/audiocpp-server.json` that clones
+  `backend/voices/vivian-ref.wav` (Qwen3-TTS Vivian speaking Mandarin) and sets `template_name: instruct`. CosyVoice3
+  needs a reference clip on every request and fails if the request names any other voice. The instruction
+  "请用闽南话说这句话。" worked best; "台語" wordings came out more Mandarin. The result is a mix of Hokkien and
+  Mandarin-like speech, and a real Hokkien reference recording would likely help. It is offline-only. The preset sets
+  `num_inference_steps: 20` (default 10): at 10 steps takes were noisy or robotic, at 15 still somewhat noisy, at 20
+  clean, at RTF ≈ 0.9 on the Radeon 890M. Occasional robotic takes still happen and vary by seed, not by step count.
+  The app reads each model's `mode` from `GET /v1/models` and sends offline models whole-sentence requests, so Qwen3-TTS
+  keeps streaming for the other dialects.
+- `fun-asr-nano` (Fun-ASR-Nano-2512) is loaded as a second, offline ASR. It is the better judge of whether speech is
+  Hokkien: it writes Hokkien words such as 汝, where Qwen3-ASR maps Mandarin-read speech straight back to the
+  original characters.
+- `/v1/audio/transcriptions` returns plain `text` only, with no detected language. Dialect matching then relies on
+  the LLM reading the transcript.
+
 ### 4. Qwen3 vs. other ASR/TTS families: what differs
 
 **Qwen3-ASR**

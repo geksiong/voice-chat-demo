@@ -1,0 +1,71 @@
+{
+  "host": "127.0.0.1",
+  "port": 8081,
+  "backend": "vulkan",
+  "lazy_load": false,
+  "models": [
+    {
+      "id": "qwen3-asr",
+      "family": "qwen3_asr",
+      "task": "asr",
+      "mode": "offline",
+      "path": "/data/huggingface/audiocpp-models/Qwen3-ASR-1.7B-GGUF/qwen3-asr-1.7b-q8_0.gguf"
+    },
+    {
+      "id": "qwen3-asr-stream",
+      "family": "qwen3_asr",
+      "task": "asr",
+      "mode": "streaming",
+      "path": "/data/huggingface/audiocpp-models/Qwen3-ASR-1.7B-GGUF/qwen3-asr-1.7b-q8_0.gguf"
+    },
+    {
+      "id": "qwen3-tts",
+      "family": "qwen3_tts",
+      "task": "tts",
+      "mode": "streaming",
+      "path": "/data/huggingface/audiocpp-models/Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF/qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf",
+      "default_voice_preset": {
+        "voice_id": "Vivian"
+      },
+      "session_options": {
+        "qwen3_tts.perf_mode": "flash_attention",
+        "qwen3_tts.stream_decoder": "stateful"
+      }
+    },
+    {
+      "id": "fun-asr-nano",
+      "family": "fun_asr_nano",
+      "task": "asr",
+      "mode": "offline",
+      "path": "/data/huggingface/audiocpp-models/Fun-ASR-Nano-2512-GGUF/fun-asr-nano-2512-q8_0.gguf"
+    },
+    {
+      "id": "cosyvoice3",
+      "family": "cosyvoice3",
+      "task": "tts",
+      "mode": "offline",
+      "path": "/data/huggingface/audiocpp-models/CosyVoice3-GGUF/cosyvoice3-q8_0.gguf",
+      "voice_presets": {
+        "vivian-minnan": {
+          "voice_ref": "/home/gs/projects/voice-chat-demo/backend/voices/vivian-ref.wav",
+          "reference_text": "今天天气很好，我们一起去公园散散步，顺便喝杯咖啡吧。",
+          "options": {
+            "template_name": "instruct",
+            "instruct": "请用闽南话说这句话。",
+            "num_inference_steps": 20
+          }
+        },
+        "vivian-minnan-short": {
+          "voice_ref": "/home/gs/projects/voice-chat-demo/backend/voices/vivian-ref-short.wav",
+          "reference_text": "今天天气真好，我们出去走走吧。",
+          "options": {
+            "template_name": "instruct",
+            "instruct": "请用闽南话说这句话。",
+            "num_inference_steps": 20
+          }
+        }
+      },
+      "default_voice_preset": "vivian-minnan"
+    }
+  ]
+}

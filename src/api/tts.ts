@@ -106,12 +106,43 @@ export interface StreamStats {
   sampleRate: number;
 }
 
-/** Set when the server rejected a streaming request; later requests skip streaming. */
-let streamingRejected: string | null = null;
-export const ttsStreamingStatus = () => streamingRejected;
+/**
+ * Streaming support is tracked per server + model: dialect profiles can route replies to different TTS models,
+ * and one offline-only model (e.g. audio.cpp CosyVoice3) must not switch streaming off for the others.
+ */
+const streamKey = (cfg: Settings['tts']) => `${cfg.baseUrl}|${cfg.model}`;
+/** Models whose server rejected a streaming request; later requests to them skip streaming. */
+const streamingRejected = new Map<string, string>();
+/** Per server: model id → "mode" from GET /models (audio.cpp reports "offline" / "streaming"). */
+const modelModes = new Map<string, Promise<Record<string, string>>>();
+
+export const ttsStreamingStatus = (cfg: Settings['tts']) => streamingRejected.get(streamKey(cfg)) ?? null;
 export const resetTtsStreaming = () => {
-  streamingRejected = null;
+  streamingRejected.clear();
+  modelModes.clear();
 };
+
+/** True when the server says this model only runs offline, so streaming would just be rejected. */
+async function isOfflineOnly(cfg: Settings['tts'], signal?: AbortSignal): Promise<boolean> {
+  let modes = modelModes.get(cfg.baseUrl);
+  if (!modes) {
+    modes = (async () => {
+      try {
+        const { res } = await loggedFetch('tts', joinUrl(cfg.baseUrl, 'models'), { headers: authHeaders(cfg.apiKey), signal });
+        const data: unknown[] = (await res.json())?.data ?? [];
+        const out: Record<string, string> = {};
+        for (const m of data as { id?: unknown; mode?: unknown }[]) {
+          if (typeof m?.id === 'string' && typeof m.mode === 'string') out[m.id] = m.mode;
+        }
+        return out;
+      } catch {
+        return {}; // no /models or no mode info: try streaming as before
+      }
+    })();
+    modelModes.set(cfg.baseUrl, modes);
+  }
+  return (await modes)[cfg.model] === 'offline';
+}
 
 /**
  * Synthesizes `text`, delivering audio to `sink` as it arrives.
@@ -122,7 +153,9 @@ export const resetTtsStreaming = () => {
  */
 export async function synthesizeStream(cfg: Settings['tts'], text: string, ctx: BaseAudioContext, sink: PcmSink, signal?: AbortSignal): Promise<StreamStats> {
   const t0 = performance.now();
-  if (cfg.stream === 'off' || streamingRejected) return wholeFile(cfg, text, ctx, sink, signal, t0);
+  if (cfg.stream === 'off' || streamingRejected.has(streamKey(cfg)) || (await isOfflineOnly(cfg, signal))) {
+    return wholeFile(cfg, text, ctx, sink, signal, t0);
+  }
 
   const body = buildSpeechBody({ ...cfg, format: 'pcm' }, text);
   body.stream_format = cfg.stream === 'sse' ? 'sse' : 'audio';
@@ -136,10 +169,12 @@ export async function synthesizeStream(cfg: Settings['tts'], text: string, ctx: 
       logBody: summarize(body),
     }));
   } catch (e) {
-    if (e instanceof HttpError && e.status >= 400 && e.status < 500) {
-      // Typically: model entry not configured for streaming. Fall back for the rest of the session.
-      streamingRejected = `TTS streaming rejected (${e.status}); using non-streaming requests. Configure the audio.cpp model with "mode": "streaming" to enable it.`;
-      console.warn(streamingRejected, e.message);
+    // Typically: model entry not configured for streaming. audio.cpp v0.7 answers that with a 500
+    // ("speech streaming requires a model configured with mode=streaming"). Fall back for the rest of the session.
+    if (e instanceof HttpError && ((e.status >= 400 && e.status < 500) || /streaming/i.test(e.message))) {
+      const msg = `TTS streaming rejected for model "${cfg.model}" (${e.status}); using non-streaming requests for it. Configure the audio.cpp model with "mode": "streaming" to enable it.`;
+      streamingRejected.set(streamKey(cfg), msg);
+      console.warn(msg, e.message);
       return wholeFile(cfg, text, ctx, sink, signal, t0);
     }
     throw e;

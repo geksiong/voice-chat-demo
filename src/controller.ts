@@ -98,17 +98,19 @@ export class Controller {
   /** Recent VAD frames, so a live session can include audio from just before speech onset. */
   private vadRing: Float32Array[] = [];
   private liveFallbackNoticed = false;
-  private ttsFallbackNoticed = false;
+  /** Streaming-rejection notices already shown (one per TTS model). */
+  private ttsFallbackNoticed = new Set<string>();
 
   constructor(public settings: Settings) {
     this.mic = new MicCapture((rms) => this.setLevel(rms));
     this.speech = new SpeechPipeline(
       () => this.ctx(),
       async (item, signal, sink) => {
-        await synthesizeStream(this.ttsConfigFor(item.dialectId), item.text, this.ctx(), sink, signal);
-        const rejected = ttsStreamingStatus();
-        if (rejected && !this.ttsFallbackNoticed) {
-          this.ttsFallbackNoticed = true;
+        const cfg = this.ttsConfigFor(item.dialectId);
+        await synthesizeStream(cfg, item.text, this.ctx(), sink, signal);
+        const rejected = ttsStreamingStatus(cfg);
+        if (rejected && !this.ttsFallbackNoticed.has(rejected)) {
+          this.ttsFallbackNoticed.add(rejected);
           this.set({ error: rejected });
         }
       },
@@ -173,9 +175,10 @@ export class Controller {
     const prev = this.settings;
     this.settings = next;
     saveSettings(next);
-    if (JSON.stringify(prev.tts) !== JSON.stringify(next.tts)) {
+    // Dialect profiles can pick their own TTS model, so a change there also re-checks streaming support.
+    if (JSON.stringify([prev.tts, prev.dialect]) !== JSON.stringify([next.tts, next.dialect])) {
       resetTtsStreaming(); // retry streaming after config changes
-      this.ttsFallbackNoticed = false;
+      this.ttsFallbackNoticed.clear();
     }
     if (JSON.stringify(prev.asr) !== JSON.stringify(next.asr)) this.liveFallbackNoticed = false;
     const modeChanged = prev.conversation.inputMode !== next.conversation.inputMode;
@@ -691,7 +694,8 @@ export class Controller {
       next += b.duration;
     });
     const mode = stats.streamed ? `streamed (${this.settings.tts.stream}), ${chunks} chunks` : 'not streamed';
-    const warn = ttsStreamingStatus() ? `\n${ttsStreamingStatus()}` : '';
+    const rejected = ttsStreamingStatus(this.settings.tts);
+    const warn = rejected ? `\n${rejected}` : '';
     return `OK: ${mode} · first audio ${stats.firstChunkMs} ms · total ${stats.totalMs} ms\n${stats.seconds.toFixed(2)} s @ ${stats.sampleRate} Hz (RTF ${(stats.totalMs / 1000 / stats.seconds).toFixed(2)})${warn}`;
   }
 

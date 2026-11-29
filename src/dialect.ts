@@ -67,8 +67,12 @@ export const DEFAULT_PROFILES: DialectProfile[] = [
     label: '闽南语',
     asrAliases: 'Minnan, Min Nan, Southern Min, Hokkien, Taiwanese, Taiwanese Hokkien, nan, zh-min-nan',
     llmInstruction: '用闽南语（台语）口语回复，用常见的闽南语汉字书写（例如：食饱未、毋知、佇遮、恁、伊、啥物、按怎、真好势）。',
-    voice: 'Vivian',
-    instruct: '用闽南语说',
+    // Qwen3-TTS has no Hokkien (it reads the text in Mandarin), so Hokkien goes to Fun-CosyVoice3 on the same
+    // audio.cpp server. "vivian-minnan" is a voice preset in backend/audiocpp-server.json: a Vivian reference clip
+    // plus template_name=instruct. "请用闽南话说这句话。" tested best; "台語" wordings came out more Mandarin.
+    model: 'cosyvoice3',
+    voice: 'vivian-minnan',
+    instruct: '请用闽南话说这句话。',
     language: '',
   },
   {
@@ -115,7 +119,26 @@ export function dialectSystemPrompt(mode: string, profiles: DialectProfile[]): s
   return `Dialect rules:
 Reply in the same language or dialect the user is speaking. Begin EVERY reply with exactly one tag naming the dialect of your reply, chosen from: ${tags}. The tag selects the voice and is not read aloud. After the tag, write the reply itself, following the style for that dialect:
 ${rules}
-User messages may start with a note like "(ASR: Cantonese)": the language detected by speech recognition. Treat it as strong evidence, together with dialect-specific words in the text. If unsure, keep the dialect of the previous turn.`;
+User messages may start with a note like "(ASR: Cantonese)": the language detected by speech recognition. Treat it as strong evidence, together with dialect-specific words in the text. If unsure, keep the dialect of the previous turn.${minnanCantoneseGuide(profiles)}`;
+}
+
+/**
+ * Hokkien and Cantonese share many written characters (食, 未, 遮), and the ASR does not report a language, so the LLM
+ * tagged short Hokkien like 你欲去佗位？ as Cantonese. Hints inside each profile's instruction did not help reliably;
+ * this contrast list with examples took Hokkien tagging from 14-16/20 to 20/20 in two runs, with no change for
+ * Cantonese, Mandarin or Sichuanese (Qwen3.6-35B-A3B, temperature 0.7). The examples deliberately differ from the
+ * evaluation sentences. Added only when both default profiles exist, using their current labels.
+ */
+function minnanCantoneseGuide(profiles: DialectProfile[]): string {
+  const mn = profiles.find((p) => p.id === 'minnan')?.label;
+  const yue = profiles.find((p) => p.id === 'cantonese')?.label;
+  if (!mn || !yue) return '';
+  return `
+Telling ${mn} from ${yue}: both are written with 食, 未 and other shared characters, so look for the words only one of them uses.
+- ${mn} only: 欲 (want), 佗位/佗 (where), 偌济 (how much), 遮/遐 (here/there), 彼 (that), 毋 (not), 袂 (cannot), 阮 (we), 恁 (you all), 汝 (you), 伊 (he/she), 佇 (at), 知影 (know), 按怎 (how), 啥物 (what), 矣.
+- ${yue} only: 咗, 嘅, 唔, 係/系, 喺, 佢, 哋, 啲, 边度 (where), 几多 (how much), 乜嘢/咩 (what), 冇, 喎, 嚟, 睇.
+Examples: 汝欲食啥物？ → [${mn}]. 车站佇佗？ → [${mn}]. 这领衫偌济？ → [${mn}]. 你想食乜嘢？ → [${yue}]. 车站喺边度？ → [${yue}]. 呢件衫几多钱？ → [${yue}].
+If a message has only shared words, keep the dialect of the previous turn; if there is none, prefer ${mn} when it contains 食饱未.`;
 }
 
 /** The note prepended to the latest user message in auto mode. */

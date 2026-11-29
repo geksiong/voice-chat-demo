@@ -37,8 +37,8 @@ describe('dialect TTS overrides', async () => {
     const c = new Controller(s);
     const t = c.ttsConfigFor('minnan');
     expect(t.model).toBe('qwen3-tts-base');
-    expect(t.instruct).toBe('用闽南语说');
-    expect(buildSpeechBody(t, 'x')).toMatchObject({ model: 'qwen3-tts-base', seed: '1', voice_ref: 'voices/minnan.wav', options: { instruct: '用闽南语说' } });
+    expect(t.instruct).toBe('请用闽南话说这句话。');
+    expect(buildSpeechBody(t, 'x')).toMatchObject({ model: 'qwen3-tts-base', seed: '1', voice_ref: 'voices/minnan.wav', options: { instruct: '请用闽南话说这句话。' } });
     expect(c.ttsConfigFor(undefined)).toBe(s.tts);
   });
 });

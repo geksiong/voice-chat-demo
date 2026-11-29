@@ -52,6 +52,17 @@ describe('dialectSystemPrompt', () => {
     expect(p).toContain('四川话');
     expect(p).not.toContain('Begin EVERY reply');
   });
+  it('adds the Hokkien-vs-Cantonese guide in auto mode, using the current labels', () => {
+    const p = dialectSystemPrompt(AUTO, DEFAULT_PROFILES);
+    expect(p).toContain('Telling 闽南语 from 粤语');
+    expect(p).toContain('车站佇佗？ → [闽南语]');
+    const renamed = DEFAULT_PROFILES.map((d) => (d.id === 'minnan' ? { ...d, label: '台语' } : d));
+    expect(dialectSystemPrompt(AUTO, renamed)).toContain('车站佇佗？ → [台语]');
+  });
+  it('omits the guide without both profiles, and in fixed mode', () => {
+    expect(dialectSystemPrompt(AUTO, DEFAULT_PROFILES.filter((d) => d.id !== 'cantonese'))).not.toContain('Telling');
+    expect(dialectSystemPrompt('minnan', DEFAULT_PROFILES)).not.toContain('Telling');
+  });
 });
 
 describe('parseAsrOutput', () => {
